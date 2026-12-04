@@ -9,11 +9,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.jongbeom.server.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MvcResult;
 
-/** auth 도메인 통합 테스트: 가입→로그인→me, 검증 실패, 토큰 재발급·종류 분리, 로그아웃(토큰 버전) 무효화. */
+/** auth 도메인 통합 테스트: 가입→로그인→me, 검증 실패, 토큰 재발급·종류 분리, 로그아웃(토큰 버전) 무효화 — refresh 와 access 모두. */
 class AuthControllerIT extends AbstractIntegrationTest {
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     private static String refreshTokenBody(String refreshToken) {
         return """
@@ -251,6 +256,51 @@ class AuthControllerIT extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(refreshTokenBody(newRefresh)))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void logout후_모든_기기의_기존_accessToken은_만료전이라도_401() throws Exception {
+        signup("a@b.com", "password1!", "테스터");
+        String deviceA = login("a@b.com", "password1!").get("accessToken").asText();
+        String deviceB = login("a@b.com", "password1!").get("accessToken").asText();
+
+        mockMvc.perform(post("/api/auth/logout")
+                        .header("Authorization", "Bearer " + deviceA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(refreshTokenBody("any")))
+                .andExpect(status().isOk());
+
+        for (String stale : new String[] {deviceA, deviceB}) {
+            mockMvc.perform(get("/api/me").header("Authorization", "Bearer " + stale))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+        }
+    }
+
+    @Test
+    void logout후_다시_로그인해_받은_새_accessToken은_정상() throws Exception {
+        signup("a@b.com", "password1!", "테스터");
+        String old = login("a@b.com", "password1!").get("accessToken").asText();
+        mockMvc.perform(post("/api/auth/logout")
+                        .header("Authorization", "Bearer " + old)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(refreshTokenBody("any")))
+                .andExpect(status().isOk());
+
+        String fresh = login("a@b.com", "password1!").get("accessToken").asText();
+        mockMvc.perform(get("/api/me").header("Authorization", "Bearer " + fresh))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void 삭제된_사용자의_accessToken은_401() throws Exception {
+        String accessToken = authToken("a@b.com", "테스터");
+        jdbc.update("DELETE FROM users WHERE email = ?", "a@b.com");
+
+        // 검사 전에는 설정 첫 조회가 없는 사용자 행에 INSERT 하다 FK 위반 500 이었다
+        mockMvc.perform(get("/api/settings").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
     }
 
     @Test

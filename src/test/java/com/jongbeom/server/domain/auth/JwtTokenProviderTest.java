@@ -100,6 +100,17 @@ class JwtTokenProviderTest {
     }
 
     @Test
+    void createAccessToken_은_ver_클레임에_현재_토큰버전을_담는다() {
+        User user = UserFixture.withId(7L);
+        user.invalidateTokens();
+        user.invalidateTokens(); // ver = 2
+
+        Jwt jwt = decoder.decode(provider.createAccessToken(user).value());
+
+        assertThat(((Number) jwt.getClaim("ver")).intValue()).isEqualTo(2);
+    }
+
+    @Test
     void createAccessToken_은_typ_클레임을_담지_않는다() {
         Jwt jwt = decoder.decode(provider.createAccessToken(UserFixture.withId(7L)).value());
 

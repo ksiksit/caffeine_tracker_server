@@ -128,7 +128,7 @@ class UserJourneyIT extends AbstractIntegrationTest {
         assertThat(getData(newAccess, "/api/settings").get("learnedMean").asDouble())
                 .isCloseTo(learnedMean, within(1e-9));
 
-        // 8. 로그아웃 → 모든 refresh 무효. access 는 만료(1h)까지 유효 — 서버 무상태 JWT 의 의도된 한계
+        // 8. 로그아웃 → 모든 refresh 무효, 만료 전 access 도 즉시 401(요청마다 token_version 대조)
         mockMvc.perform(post("/api/auth/logout").header("Authorization", "Bearer " + newAccess)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refreshToken\":\"" + newRefresh + "\"}"))
@@ -141,7 +141,8 @@ class UserJourneyIT extends AbstractIntegrationTest {
                     .andExpect(jsonPath("$.error.code").value("INVALID_REFRESH_TOKEN"));
         }
         mockMvc.perform(get("/api/me").header("Authorization", "Bearer " + newAccess))
-                .andExpect(status().isOk());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
     }
 
     @Test

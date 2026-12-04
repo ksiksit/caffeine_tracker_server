@@ -34,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>요청끼리 영속성 컨텍스트 캐시가 섞이지 않도록 테스트 트랜잭션을 끈다(요청마다 실제 트랜잭션).
  * 숫자는 DB 와 무관한 JPA 쿼리 수라 H2·MySQL 이 같다. 예산을 올려야 한다면 왜 늘었는지부터 확인한다.
+ * 모든 예산에는 인증 단계의 토큰 버전 조회 1회(AccessTokenVersionValidator)가 들어 있다.
  */
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @TestPropertySource(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
@@ -44,24 +45,24 @@ class QueryCountIT extends AbstractIntegrationTest {
     private static final String TZ = "Asia/Seoul";
     private static final String LEARN_FIRST = "POST /api/learning/run (7박 학습)";
     private static final String LEARN_AGAIN = "POST /api/learning/run (재실행)";
-    /** 현재 측정값 그대로. 학습: 잠금·설정·수면·학습 날짜·카페인 5회 + 관측 INSERT 7 + 설정 UPDATE 1. */
+    /** 현재 측정값 그대로. 학습: 토큰 버전 1 + 잠금·설정·수면·학습 날짜·카페인 5회 + 관측 INSERT 7 + 설정 UPDATE 1. */
     private static final Map<String, Long> BUDGETS = budgets();
 
     private static Map<String, Long> budgets() {
         Map<String, Long> budgets = new LinkedHashMap<>();
-        budgets.put("PUT /api/settings", 3L);
-        budgets.put("GET /api/settings", 1L);
-        budgets.put("GET /api/caffeine/today", 2L);
-        budgets.put("GET /api/caffeine-records", 1L);
-        budgets.put("GET /api/notifications/plan", 4L);
-        budgets.put("GET /api/sleep/summary", 1L);
-        budgets.put(LEARN_FIRST, 13L);
-        budgets.put(LEARN_AGAIN, 4L);
-        budgets.put("GET /api/learning/dashboard", 1L);
-        budgets.put("GET /api/insight/intake-stats (14일)", 1L);
+        budgets.put("PUT /api/settings", 4L);
+        budgets.put("GET /api/settings", 2L);
+        budgets.put("GET /api/caffeine/today", 3L);
+        budgets.put("GET /api/caffeine-records", 2L);
+        budgets.put("GET /api/notifications/plan", 5L);
+        budgets.put("GET /api/sleep/summary", 2L);
+        budgets.put(LEARN_FIRST, 14L);
+        budgets.put(LEARN_AGAIN, 5L);
+        budgets.put("GET /api/learning/dashboard", 2L);
+        budgets.put("GET /api/insight/intake-stats (14일)", 2L);
         // 인사이트: 기간 전체를 한 번씩 묶어 읽는다(설정·수면·카페인). 밤·날 수에 비례하면 회귀다
-        budgets.put("GET /api/insight/caffeine-sleep (14일·7박)", 3L);
-        budgets.put("POST /api/sleep/samples (재업로드 6건)", 2L);
+        budgets.put("GET /api/insight/caffeine-sleep (14일·7박)", 4L);
+        budgets.put("POST /api/sleep/samples (재업로드 6건)", 3L);
         return budgets;
     }
 
