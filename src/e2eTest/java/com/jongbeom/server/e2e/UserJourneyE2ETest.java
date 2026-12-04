@@ -106,7 +106,7 @@ class UserJourneyE2ETest {
         assertThat(fireTimes).isSorted()
                 .allMatch(t -> t.isAfter(Instant.parse(today + "T05:00:00Z")));
 
-        // 8. 재발급 → 로그아웃 → 모든 리프레시 토큰 무효
+        // 8. 재발급 → 로그아웃 → 모든 리프레시 토큰 무효, 만료 전 access 토큰도 401
         String newRefresh = api().body("{\"refreshToken\":\"" + refresh + "\"}")
                 .when().post("/api/auth/refresh")
                 .then().statusCode(200).extract().path("data.refreshToken");
@@ -118,6 +118,8 @@ class UserJourneyE2ETest {
                     .when().post("/api/auth/refresh")
                     .then().statusCode(401).body("error.code", equalTo("INVALID_REFRESH_TOKEN"));
         }
+        api(access).when().get("/api/me")
+                .then().statusCode(401).body("error.code", equalTo("UNAUTHORIZED"));
     }
 
     @Test
