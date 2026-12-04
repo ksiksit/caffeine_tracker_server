@@ -36,7 +36,7 @@ public class User extends BaseTimeEntity {
     @Column(nullable = false, length = 20)
     private UserRole role;
 
-    /** 리프레시 토큰 버전. 리프레시 JWT 의 ver 클레임과 같아야 재발급된다. */
+    /** 토큰 버전. 리프레시 JWT 의 ver 와 같아야 재발급되고, access JWT 의 ver 와 같아야 API 가 통과한다. */
     @Column(name = "token_version", nullable = false)
     private int tokenVersion;
 
@@ -51,7 +51,7 @@ public class User extends BaseTimeEntity {
         return new User(email, passwordHash, nickname, UserRole.USER);
     }
 
-    /** 버전을 올려 지금까지 발급된 리프레시 토큰을 전부 무효화한다(전 기기 로그아웃). */
+    /** 버전을 올려 지금까지 발급된 access·refresh 토큰을 전부 무효화한다(전 기기 로그아웃). */
     public void invalidateTokens() {
         this.tokenVersion++;
     }

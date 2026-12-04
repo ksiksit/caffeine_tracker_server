@@ -49,15 +49,20 @@ public class JwtConfig {
         return new NimbusJwtEncoder(new ImmutableSecret<>(jwtSecretKey));
     }
 
-    /** API 인증용. refresh 토큰(typ=refresh)은 거부한다 — roles 가 없어도 authenticated() 는 통과하기 때문. */
+    /**
+     * API 인증용. refresh 토큰(typ=refresh)은 거부한다 — roles 가 없어도 authenticated() 는 통과하기 때문.
+     * 마지막으로 users.token_version 과 ver 를 대조해 로그아웃·탈퇴된 토큰을 거부한다(서명·만료 검증을 통과한 토큰만 DB 조회).
+     */
     @Bean
-    public JwtDecoder jwtDecoder(SecretKey jwtSecretKey, JwtProperties properties) {
+    public JwtDecoder jwtDecoder(SecretKey jwtSecretKey, JwtProperties properties,
+            AccessTokenVersionValidator accessTokenVersionValidator) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSecretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
         // 기본 validator 는 exp/nbf 만 본다. 같은 시크릿을 쓰는 다른 환경의 토큰을 거르도록 iss 도 검증한다.
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefaultWithIssuer(properties.issuer()), refreshTokenRejected()));
+                JwtValidators.createDefaultWithIssuer(properties.issuer()), refreshTokenRejected(),
+                accessTokenVersionValidator));
         return decoder;
     }
 
