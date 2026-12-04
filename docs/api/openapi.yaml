@@ -121,7 +121,7 @@ paths:
     post:
       tags: [auth]
       summary: 로그아웃
-      description: 토큰의 사용자에 속한 refresh 토큰을 전부 무효화한다(모든 기기, users.token_version +1). access 토큰은 만료 전까지 유효하므로 앱이 폐기한다.
+      description: 토큰의 사용자에 속한 access·refresh 토큰을 전부 즉시 무효화한다(모든 기기, users.token_version +1). 이후 기존 access 토큰은 만료 전이라도 401.
       operationId: logout
       requestBody:
         required: true
