@@ -15,7 +15,7 @@ route:
       receiver: heartbeat
       group_wait: 0s
       group_interval: 1m
-      repeat_interval: 5m        # 하트비트 주기. CloudWatch 알람은 15분 동안 오지 않으면 울린다
+      repeat_interval: 5m        # 하트비트 주기. CloudWatch 알람은 15분 동안 오지 않으면 울린다(실제로는 20~30분 — alerting-plan §5.2)
     - matchers: ['severity="critical"']
       receiver: alerts
       repeat_interval: 1h
