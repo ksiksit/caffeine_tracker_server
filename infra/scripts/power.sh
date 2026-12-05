@@ -52,8 +52,8 @@ set_alarm_actions() { # enable | disable
 
 # EC2·RDS·알림이 서로 맞는지 본다. down 뒤 7일이 지나 RDS 만 다시 켜진 경우와,
 # terraform apply 가 멈춰 둔 알림을 다시 켠 경우(Terraform 은 actions_enabled 를 true 로 되돌린다)를 여기서 잡는다
-verdict() { # EC2상태 RDS상태 알람수 알림켜진수
-  local ec2="$1" db="$2" total="$3" on="$4" ok=1
+verdict() { # EC2상태 RDS상태 알람수 알림켜진수 하트비트알람상태
+  local ec2="$1" db="$2" total="$3" on="$4" hb="${5:-}" ok=1
   case "$ec2" in
     running)
       if [ "$db" != "available" ]; then
@@ -61,6 +61,11 @@ verdict() { # EC2상태 RDS상태 알람수 알림켜진수
       fi
       if [ "$on" -lt "$total" ]; then
         echo "주의: 켜져 있는데 알림이 멈춘 알람이 $((total - on))개다. 장애가 나도 알림이 오지 않는다 — up 을 실행한다(up 이 도는 중이면 끝날 때까지 기다린다)"; ok=0
+      fi
+      # 켠 뒤 약 2분이면 OK 로 돌아온다. ALARM 인 채면 Alertmanager 가 뜨지 않았을 수 있다 — 상태가 바뀌지 않으니 알림도 오지 않는다
+      if [ "$hb" = "ALARM" ]; then
+        echo "주의: 켜져 있는데 caffeine-heartbeat-missing 이 ALARM 이다. 켠 지 5분이 안 됐으면 잠시 뒤 다시 본다." \
+          "그 뒤에도 ALARM 이면 경보 경로가 끊긴 것이다(Alertmanager 가 멈춰 있는 경우가 많다) — 운영 가이드 'caffeine-heartbeat-missing 이 울렸을 때'"; ok=0
       fi
       if [ "$ok" = 1 ]; then echo "판정: 켜짐 — EC2·RDS 가동, 경보 알림 $([ "$total" -gt 0 ] && echo 켜짐 || echo "없음(알람 0개)")"; fi ;;
     stopped)
@@ -80,7 +85,7 @@ verdict() { # EC2상태 RDS상태 알람수 알림켜진수
 }
 
 cmd_status() {
-  local id ec2 db restart rows total=0 on=0
+  local id ec2 db restart rows total=0 on=0 hb=
   id="$(require_ec2)"
   ec2="$(ec2_state "$id")"
   db="$(db_state)"
@@ -97,16 +102,17 @@ cmd_status() {
     printf '%s\n' "$rows" | sed 's/^/  /'
     total="$(printf '%s\n' "$rows" | awk 'NF { n++ } END { print n + 0 }')"
     on="$(printf '%s\n' "$rows" | awk '$2 == "True" { n++ } END { print n + 0 }')"
+    hb="$(printf '%s\n' "$rows" | awk '$1 == "caffeine-heartbeat-missing" { print $3 }')"
   else
     echo "경보 알람 없음 (alerting_enabled=false)"
   fi
-  verdict "$ec2" "$db" "$total" "$on"
+  verdict "$ec2" "$db" "$total" "$on" "$hb"
 }
 
 cmd_down() {
   local id st
   id="$(require_ec2)"
-  # 먼저 알림을 멈춘다. 그러지 않으면 EC2 가 멈춘 뒤 하트비트 알람이 15분쯤 뒤 울린다
+  # 먼저 알림을 멈춘다. 그러지 않으면 EC2 가 멈춘 뒤 하트비트 알람이 20~30분 뒤 울린다
   set_alarm_actions disable
 
   st="$(ec2_state "$id")"
@@ -142,7 +148,7 @@ cmd_up() {
     available) echo "- RDS 이미 available" ;;
     stopped)
       aws_ rds start-db-instance --db-instance-identifier "$DB_ID" >/dev/null
-      echo "- RDS 시작 요청, available 까지 기다린다 (보통 5~10분)" ;;
+      echo "- RDS 시작 요청, available 까지 기다린다 (보통 3~10분)" ;;
     *) echo "- RDS 상태 '$st', available 까지 기다린다" ;;
   esac
   aws_ rds wait db-instance-available --db-instance-identifier "$DB_ID"
@@ -176,7 +182,7 @@ cmd_up() {
 
   set_alarm_actions enable
   echo "완료. 꺼 둔 동안 '경보' 상태였던 하트비트 알람이 정상으로 돌아오며 '해제' 메일이 한 통 올 수 있다."
-  echo "15분쯤 뒤 status 로 caffeine-heartbeat-missing 이 OK 인지 확인한다 — 알림은 상태가 바뀔 때만 가므로 ALARM 인 채로 남으면 아무것도 오지 않는다."
+  echo "5분쯤 뒤 status 로 caffeine-heartbeat-missing 이 OK 인지 확인한다 — 알림은 상태가 바뀔 때만 가므로 ALARM 인 채로 남으면 아무것도 오지 않는다."
 }
 
 case "${1:-}" in
