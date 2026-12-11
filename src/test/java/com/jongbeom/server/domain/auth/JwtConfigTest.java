@@ -2,9 +2,13 @@ package com.jongbeom.server.domain.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
 
+import com.jongbeom.server.domain.user.repository.UserRepository;
 import com.jongbeom.server.global.config.JwtProperties;
 import java.time.Instant;
+import java.util.Optional;
 import javax.crypto.SecretKey;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,7 +33,10 @@ class JwtConfigTest {
         JwtProperties properties = new JwtProperties(SECRET, "caffeine-tracker", 3600L, 1209600L);
         SecretKey key = config.jwtSecretKey(properties);
         encoder = config.jwtEncoder(key);
-        decoder = config.jwtDecoder(key, properties);
+        // 버전 검증은 AccessTokenVersionValidatorTest 가 본다 — 여기선 사용자 7 이 있다고 두고 issuer 검증만
+        UserRepository userRepository = mock(UserRepository.class);
+        given(userRepository.findTokenVersionById(7L)).willReturn(Optional.of(0));
+        decoder = config.jwtDecoder(key, properties, new AccessTokenVersionValidator(userRepository));
     }
 
     @Test

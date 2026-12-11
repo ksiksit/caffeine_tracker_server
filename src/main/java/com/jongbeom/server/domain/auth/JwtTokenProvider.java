@@ -15,7 +15,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Access/Refresh Token(JWT) 발급. subject = users.id.
- * access 는 email/roles 클레임, refresh 는 typ=refresh + ver(users.token_version) 클레임을 담는다.
+ * access 는 email/roles/ver 클레임, refresh 는 typ=refresh + ver(users.token_version) 클레임을 담는다.
+ * access 의 ver 는 요청마다 {@link AccessTokenVersionValidator}가 대조한다 — 로그아웃 등으로 버전이 오르면 즉시 401.
  */
 @Component
 public class JwtTokenProvider {
@@ -23,7 +24,7 @@ public class JwtTokenProvider {
     /** 토큰 종류 클레임. refresh 토큰만 값을 넣는다(access 는 없음 — 배포 전 발급분과 호환). */
     public static final String TYPE_CLAIM = "typ";
     public static final String REFRESH_TYPE = "refresh";
-    /** refresh 토큰의 users.token_version 스냅샷 클레임. */
+    /** users.token_version 스냅샷 클레임(access·refresh 공통). */
     public static final String VERSION_CLAIM = "ver";
 
     private final JwtEncoder jwtEncoder;
@@ -53,6 +54,7 @@ public class JwtTokenProvider {
                 .subject(user.getId().toString())
                 .claim("email", user.getEmail())
                 .claim("roles", List.of(user.getRole().authority()))
+                .claim(VERSION_CLAIM, user.getTokenVersion())
                 .build();
 
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();

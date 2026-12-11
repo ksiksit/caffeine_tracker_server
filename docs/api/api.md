@@ -36,7 +36,7 @@
 | Base URL | 로컬 `http://localhost:8080`. 운영은 EC2 주소(배포 환경에 따름) |
 | 인증 | `Authorization: Bearer <accessToken>` 헤더. 공개 API는 회원가입·로그인·토큰 재발급 3개뿐(그 외 인증 없는 경로는 [운영](#운영)용 actuator) |
 | Content-Type | 요청·응답 모두 `application/json` (UTF-8) |
-| 토큰 | access 토큰(JWT) 1시간, refresh 토큰(JWT) 14일. 서버는 토큰을 저장하지 않는다. 재발급 시 새 쌍이 나오며 기존 refresh도 만료 전까지 유효하다(회전 없음). 로그아웃은 그 사용자의 refresh를 전부 무효화한다. refresh 토큰으로 일반 API를 호출하면 401 |
+| 토큰 | access 토큰(JWT) 1시간, refresh 토큰(JWT) 14일. 서버는 토큰을 저장하지 않는다. 재발급 시 새 쌍이 나오며 기존 refresh도 만료 전까지 유효하다(회전 없음). 로그아웃은 그 사용자의 access·refresh를 전부 즉시 무효화한다(요청마다 `users.token_version`과 대조, 탈퇴한 사용자의 토큰도 401). refresh 토큰으로 일반 API를 호출하면 401 |
 
 ### 날짜·시간·타임존
 
@@ -79,7 +79,7 @@ HTTP 상태 코드는 그대로 의미를 가진다(201 생성, 400/401/404/409 
 | `INVALID_CREDENTIALS` | 401 | 이메일 또는 비밀번호가 올바르지 않습니다. | 로그인 실패(없는 이메일 포함, 구분하지 않음) |
 | `INVALID_REFRESH_TOKEN` | 401 | RefreshToken 이 유효하지 않습니다. | 토큰 재발급: 서명 불일치·만료·access 토큰 사용·사용자 없음·로그아웃으로 무효화됨 |
 | `TOO_MANY_LOGIN_ATTEMPTS` | 429 | 로그인 시도가 너무 많습니다. 15분 후 다시 시도해 주세요. | 같은 이메일 로그인 실패 한도 초과(로그인 절 참조) |
-| `UNAUTHORIZED` | 401 | 인증이 필요합니다. | Bearer 토큰 없음·만료·위조(시큐리티 단계) |
+| `UNAUTHORIZED` | 401 | 인증이 필요합니다. | Bearer 토큰 없음·만료·위조·로그아웃으로 무효화됨·사용자 없음(시큐리티 단계) |
 | `FORBIDDEN` | 403 | 접근 권한이 없습니다. | 권한 부족(현재 발생 경로 없음, 예비) |
 | `VALIDATION_FAILED` | 400 | 입력값이 올바르지 않습니다. | 바디 필드 검증 실패. `error.fieldErrors` 포함 |
 | `MALFORMED_JSON` | 400 | 잘못된 요청 형식입니다. | JSON 파싱 실패·바디 필드 타입 불일치 |
@@ -201,7 +201,7 @@ refresh 토큰으로 새 access/refresh 쌍을 발급한다. 회전하지 않으
 
 ### POST /api/auth/logout — 로그아웃
 
-토큰의 사용자에 속한 refresh 토큰을 전부 무효화한다(모든 기기 로그아웃, `users.token_version` +1). access 토큰은 만료 전까지 유효하므로 앱이 폐기한다.
+토큰의 사용자에 속한 access·refresh 토큰을 전부 즉시 무효화한다(모든 기기 로그아웃, `users.token_version` +1). 이후 기존 access 토큰은 만료 전이라도 401 `UNAUTHORIZED`이므로 앱은 토큰을 폐기하고 로그인 화면으로 간다.
 
 **요청 바디** `LogoutRequest`
 
@@ -219,7 +219,7 @@ refresh 토큰으로 새 access/refresh 쌍을 발급한다. 회전하지 않으
 
 ### GET /api/me — 내 정보 조회
 
-access 토큰의 클레임을 그대로 돌려준다. DB 조회 없음.
+access 토큰의 클레임을 그대로 돌려준다(인증 단계의 토큰 버전 대조 외에 DB 조회 없음).
 
 **응답 200** `data: MeResponse`
 

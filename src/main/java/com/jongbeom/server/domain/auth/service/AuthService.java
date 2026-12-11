@@ -26,7 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 회원가입·로그인·토큰 갱신·로그아웃. 토큰은 access/refresh 모두 JWT(JwtTokenProvider)이고 DB에 저장하지 않는다.
- * 무효화는 users.token_version 하나로 한다: 로그아웃 시 +1 → ver 클레임이 다른 refresh 토큰은 거부.
+ * 무효화는 users.token_version 하나로 한다: 로그아웃 시 +1 → ver 클레임이 다른 refresh 토큰은 재발급 거부,
+ * access 토큰은 요청 단계에서 거부({@link com.jongbeom.server.domain.auth.AccessTokenVersionValidator}).
  */
 @Slf4j
 @Service
