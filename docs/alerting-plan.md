@@ -444,7 +444,8 @@ Discord 전환의 운영 반영도 같은 날 먼저 끝냈다: 시험 메시지
 1. **직접 멈춘 Alertmanager는 재부팅 뒤 올라오지 않는다.** compose의 `restart: unless-stopped`는 `docker compose stop`으로 멈춘 컨테이너를
    부팅 때 다시 띄우지 않는다. `power.sh up`은 8080 응답만 보므로 이를 알아채지 못하고 알림을 켠 뒤 "완료"로 끝난다. 하트비트 알람은
    ALARM인 채 상태가 바뀌지 않으므로 **아무 알림도 오지 않고**, 그동안 `AppDown` 같은 서버 안 경보도 전달되지 않는다. → Jira KAN-16.
-   그때까지는 켠 뒤 15분쯤 뒤에 `power.sh status`로 `caffeine-heartbeat-missing`이 OK인지 본다.
+   그때까지는 켠 뒤 5분쯤 뒤에 `power.sh status`로 `caffeine-heartbeat-missing`이 OK인지 본다(정상이면 켠 뒤 약 2분에 OK가 된다).
+   EC2가 켜져 있는데 이 알람이 ALARM이면 `status`가 `주의`를 낸다.
 2. **오래 꺼 둔 뒤 켜면 `caffeine-ec2-cpu-credit`이 울린다.** 알람 기준은 `CPUCreditBalance` 20 미만, 5분 주기 3회다. 11-23에는 잔량이
    0에서 시작해 5분에 약 1.9씩 올랐고(20:40 0.0 → 20:55 5.0 → 21:30 18.2), 20:51:50에 ALARM이 됐다(전달 20:51:50, 평균 CPU 사용률은 1.6%).
    CPU를 많이 써서가 아니라 잔량이 20에 닿는 데 한 시간쯤 걸려서다. OK로 돌아오기 전에 서버를 껐다. 11-24에는 전날 쌓인 잔량(19.3)에서

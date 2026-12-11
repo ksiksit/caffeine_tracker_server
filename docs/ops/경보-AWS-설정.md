@@ -122,7 +122,7 @@ aws cloudwatch list-metrics --region ap-northeast-2 --namespace Caffeine/Monitor
 ```
 
 Heartbeat 메트릭이 보이면 `terraform.tfvars`에 **`heartbeat_alarm_enabled = true`**를 넣고 apply한다. 그때 `caffeine-heartbeat-missing` 알람이 만들어진다.
-처음부터 만들지 않는 이유는, 하트비트가 오기 전에 만들면 15분 뒤 바로 울리기 때문이다. Alertmanager를 오래 내려 둘 때는 다시 `false`로 돌린다.
+처음부터 만들지 않는 이유는, 하트비트가 오기 전에 만들면 데이터가 없어 20~30분 뒤 울리기 때문이다. Alertmanager를 오래 내려 둘 때는 다시 `false`로 돌린다.
 Alertmanager를 `docker compose stop`으로 멈췄으면 EC2를 재부팅해도 저절로 뜨지 않는다 — 같은 명령의 `start alertmanager`로 직접 올린다(설계 §9 "알게 된 것" 1).
 
 ```bash
